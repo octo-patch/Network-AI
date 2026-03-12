@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Runtime data
+data/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+
+# Live demos (use real API keys - never commit)
+examples/04-live-swarm.ts
+*.pyo
+.env
+.venv/
+
+# Build outputs
+dist/
+*.js.map
+
+# Test artifacts
+test-*.log
+security-audit.log
+
+# Runtime state (auto-generated, changes every run)
+swarm-blackboard.md
+err.txt
+examples/output/*.ts
+examples/output/*.md
+
+# Local working notes (not for the repo)
+RELEASING.md

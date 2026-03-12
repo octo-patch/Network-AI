@@ -1,0 +1,278 @@
+{
+  "name": "SwarmOrchestrator",
+  "version": "4.5.3",
+  "description": "Python orchestration skill: local multi-agent workflows via blackboard file, permission gating, and token budget scripts. All execution is local — no network calls, no Node.js required. NOTE: The README describes the full project including the companion Node.js/TypeScript npm package (network-ai on npm). Features documented there — HMAC-signed tokens, AES-256 encryption, networked MCP server, 14 adapters, full CLI — are NOT implemented in these Python scripts and are NOT part of this ClawHub skill bundle. Install 'npm install -g network-ai' separately for those features.",
+  "author": "Network-AI Community",
+  "homepage": "https://github.com/Jovancoding/Network-AI",
+  "repository": "https://github.com/Jovancoding/Network-AI",  "source": "https://github.com/Jovancoding/Network-AI",  "license": "MIT",
+  "tags": ["multi-agent", "A2A", "swarm", "orchestration", "plug-and-play", "adapter", "langchain", "autogen", "crewai", "mcp", "openclaw", "governance", "behavioral-control-plane", "audit", "permissions", "security"],
+  "runtime": "python",
+  "entrypoint": "scripts/swarm_guard.py",
+  "gateway": "local",
+  "install": {
+    "description": "No install step required. All Python scripts use standard library only (zero third-party packages). Simply ensure python3 is available and run scripts directly from the scripts/ directory.",
+    "python": {
+      "requirements": "requirements.txt",
+      "requirements_note": "requirements.txt contains ZERO required packages — all scripts use Python stdlib only. No pip install needed.",
+      "install_command": "# No install needed. Optionally: pip install -r requirements.txt (installs nothing required)",
+      "scripts": ["scripts/blackboard.py", "scripts/swarm_guard.py", "scripts/check_permission.py", "scripts/validate_token.py", "scripts/revoke_token.py", "scripts/context_manager.py"],
+      "note": "All scripts run locally only. No external network calls. No third-party dependencies."
+    },
+    "optional_node_server": {
+      "description": "Separate optional component — NOT part of this skill bundle. For MCP/IDE integration only.",
+      "package": "network-ai",
+      "registry": "https://registry.npmjs.org",
+      "source": "https://github.com/Jovancoding/Network-AI",
+      "install_command": "npm install -g network-ai",
+      "run_command": "npx network-ai-server --port 3001",
+      "note": "This npm package contains the Node.js TypeScript server. It is NOT fetched automatically by this skill. Users who want MCP integration must install it manually."
+    }
+  },
+  "capabilities": {
+    "delegate_task": {
+      "description": "Delegate a task to a specialized sub-agent within the swarm",
+      "parameters": {
+        "targetAgent": {
+          "type": "string",
+          "required": true,
+          "description": "The identifier of the target agent to receive the task"
+        },
+        "taskPayload": {
+          "type": "object",
+          "required": true,
+          "description": "The task context, instructions, and any required data"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "normal", "high", "critical"],
+          "default": "normal",
+          "description": "Task priority level for queue ordering"
+        },
+        "timeout": {
+          "type": "number",
+          "default": 30000,
+          "description": "Maximum execution time in milliseconds"
+        },
+        "requiresAuth": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether this task requires AuthGuardian permission grant"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "taskId": { "type": "string" },
+          "status": { "type": "string" },
+          "result": { "type": "any" },
+          "agentTrace": { "type": "array" }
+        }
+      }
+    },
+    "query_swarm_state": {
+      "description": "Query the current state of the agent swarm, including active tasks, blackboard contents, and agent availability",
+      "parameters": {
+        "scope": {
+          "type": "string",
+          "enum": ["all", "agents", "tasks", "blackboard", "permissions"],
+          "default": "all",
+          "description": "The scope of state information to retrieve"
+        },
+        "agentFilter": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional list of agent IDs to filter results"
+        },
+        "includeHistory": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include historical task execution data"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "timestamp": { "type": "string" },
+          "activeAgents": { "type": "array" },
+          "pendingTasks": { "type": "array" },
+          "blackboardSnapshot": { "type": "object" },
+          "permissionGrants": { "type": "array" }
+        }
+      }
+    },
+    "spawn_parallel_agents": {
+      "description": "Spawn multiple sub-agents in parallel for complex task decomposition",
+      "parameters": {
+        "tasks": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentType": { "type": "string" },
+              "taskPayload": { "type": "object" }
+            }
+          },
+          "description": "Array of parallel tasks to execute"
+        },
+        "synthesisStrategy": {
+          "type": "string",
+          "enum": ["merge", "vote", "chain", "first-success"],
+          "default": "merge",
+          "description": "How to combine results from parallel agents"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "synthesizedResult": { "type": "any" },
+          "individualResults": { "type": "array" },
+          "executionMetrics": { "type": "object" }
+        }
+      }
+    },
+    "request_permission": {
+      "description": "Request permission from AuthGuardian for sensitive operations",
+      "parameters": {
+        "resourceType": {
+          "type": "string",
+          "enum": ["DATABASE", "PAYMENTS", "EMAIL", "FILE_EXPORT"],
+          "required": true,
+          "description": "The type of protected resource being requested"
+        },
+        "justification": {
+          "type": "string",
+          "required": true,
+          "description": "Reason for requesting access"
+        },
+        "scope": {
+          "type": "string",
+          "description": "Specific scope of access needed"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "granted": { "type": "boolean" },
+          "grantToken": { "type": "string" },
+          "expiresAt": { "type": "string" },
+          "restrictions": { "type": "array" }
+        }
+      }
+    },
+    "update_blackboard": {
+      "description": "Write or update entries on the shared blackboard for cross-agent coordination",
+      "parameters": {
+        "key": {
+          "type": "string",
+          "required": true,
+          "description": "The blackboard entry key"
+        },
+        "value": {
+          "type": "any",
+          "required": true,
+          "description": "The data to store"
+        },
+        "ttl": {
+          "type": "number",
+          "description": "Time-to-live in seconds (optional)"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "previousValue": { "type": "any" }
+        }
+      }
+    },
+    "inject_context": {
+      "description": "Read the persistent project context file and return a formatted markdown block for injection into an agent system prompt. This is Layer 3 (long-lived) memory — architecture decisions, goals, tech stack, milestones, and banned approaches that every agent in the swarm should know.",
+      "parameters": {},
+      "returns": {
+        "type": "object",
+        "properties": {
+          "contextMarkdown": { "type": "string", "description": "Formatted markdown block ready to prepend to an agent system prompt" },
+          "updatedAt": { "type": "string", "description": "ISO timestamp of last context update" }
+        }
+      }
+    },
+    "update_context": {
+      "description": "Persist a decision, milestone update, stack entry, goal, or banned approach to the project context file (Layer 3 memory). Changes are appended and survive across sessions.",
+      "parameters": {
+        "section": {
+          "type": "string",
+          "required": true,
+          "enum": ["decisions", "milestones", "stack", "goals", "banned", "project"],
+          "description": "The context section to update"
+        },
+        "add": {
+          "type": "any",
+          "description": "Item to append (JSON object or plain string, depending on section)"
+        },
+        "set": {
+          "type": "object",
+          "description": "Key-value pairs to merge into the section (use for stack and project)"
+        },
+        "complete": {
+          "type": "string",
+          "description": "Milestone name to mark completed (milestones section only)"
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "section": { "type": "string" }
+        }
+      }
+    }
+  },
+  "permissions": {
+    "required": ["local_filesystem", "internal_skill_calls"],
+    "optional": ["external_api_access"],
+    "authGuardian": {
+      "enabled": true,
+      "protectedResources": ["DATABASE", "PAYMENTS", "EMAIL", "FILE_EXPORT"]
+    }
+  },
+  "dependencies": {
+    "openclaw-core": "^2.0.0 (optional - only needed for OpenClaw adapter)",
+    "agent-skills-protocol": "^1.0.0 (optional)"
+  },
+  "adapters": {
+    "supported": ["openclaw", "langchain", "autogen", "crewai", "mcp", "custom"],
+    "defaultAdapter": null,
+    "note": "No adapter dependencies are required at install time. Import only what you use."
+  },
+  "config": {
+    "blackboardPath": "./swarm-blackboard.md",
+    "maxParallelAgents": null,
+    "maxParallelAgents_default": "Infinity (no hard cap since v4.0.0 — set to a positive integer to enforce a limit)",
+    "defaultTimeout": 30000,
+    "enableTracing": true
+  },
+  "env": {
+    "SWARM_TOKEN_SECRET": {
+      "required": false,
+      "description": "Node.js MCP server only — NOT used by the Python scripts in this skill bundle. Used by the optional network-ai npm package (network-ai-server) as the HMAC secret for its AuthGuardian token implementation. The Python scripts use UUID-based grant tokens stored in data/active_grants.json."
+    },
+    "SWARM_ENCRYPTION_KEY": {
+      "required": false,
+      "description": "Node.js MCP server only — NOT used by the Python scripts in this skill bundle. Used by the optional network-ai npm package for AES-256 blackboard encryption. The Python scripts do not encrypt blackboard data."
+    },
+    "OPENAI_API_KEY": {
+      "required": false,
+      "description": "Not used by the Python scripts in this skill bundle. Only used by the optional Node.js demo examples (07-full-showcase.ts) when running the companion npm package."
+    }
+  },
+  "privacy": {
+    "audit_log": {
+      "path": "data/audit_log.jsonl",
+      "scope": "local-only",
+      "description": "Append-only JSONL audit log recording operation metadata (agentId, action, timestamp, outcome). Stays in the local data/ directory. No data is sent externally. Can be disabled with --no-audit flag or audit_log: false in config.",
+      "contains": ["agentId", "action", "timestamp", "outcome", "resource"],
+      "does_not_contain": ["user PII", "API keys", "message content", "external endpoints"]
+    }
+  }
+}
